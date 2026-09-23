@@ -1,7 +1,9 @@
 # Review plan file
 
 Each review skill writes one plan file to the project root, and
-`/review-implement` consumes it:
+`/review-implement` consumes it. Review plan and session files
+(`*_REVIEW_PLAN.md`, `*_REVIEW_SESSION.md`) are excluded via `.git/info/exclude`,
+not committed.
 
 | Skill                 | Plan file                    | Title                     | Metadata `Kind` |
 |-----------------------|------------------------------|---------------------------|-----------------|
@@ -17,6 +19,15 @@ and `Notes` are required. Add `Breaking: yes`, `Depends on: ...`, or
 in the description (a phrase, not a separate field); the review skill says what
 that reference should contain. Findings the user declined become chunks with
 `Status: dropped` and a one-line reason in `Notes`.
+
+## Chunk sizing
+
+Merge small related findings into chunks large enough to justify a CI cycle and
+a focused review. A merged chunk takes the strictest `Breaking` flag of its
+parts. Put a breaking change and its deprecation shim in one chunk when `Stated
+values` accepts breaking changes readily. Findings that stay in separate chunks
+but belong together share a `Cluster` label, so the implementer can flag a cluster left
+half-finished; a cluster may mix breaking and non-breaking chunks.
 
 ## Schema
 
@@ -34,7 +45,7 @@ Substitute the title, skill name, and `Kind` from the table above.
 - **Issue**: #NNN | n/a
 
 ## Stated values
-[paragraph or bullets from the close-of-report]
+[author's interview reply, verbatim]
 
 ## Release strategy
 - **Pre-breaking-release**: `yes` | `no` | `decide-later` | `n/a (no breaking changes planned)`
@@ -90,10 +101,5 @@ Substitute the title, skill name, and `Kind` from the table above.
 
 ## Briefing the user
 
-After writing the file, brief the user:
-
-1. How many chunks the plan contains and the breakdown by kind (and by tier,
-   for reviews that tier their findings).
-2. The release strategy as recorded.
-3. To begin work, run `/review-implement`. The plan is a living document — they
-   can edit it freely between sessions.
+Afterwards, summarize the chunk counts by kind (and tier), the recorded release
+strategy, and that `/review-implement` starts the work.

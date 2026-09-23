@@ -39,8 +39,10 @@ Corollaries:
   Sparse code gets sparse comments.
 - **Write for a human**, not for an agent and not for yourself mid-task.
 
-The same principle governs commit messages and docstrings: describe the change
-and the invariant it establishes for a reader who has only the repository.
+The same principle governs docstrings. Commit messages may describe history
+and motivation, but only from sources a reader of the repository can consult
+(the code, issues, pull requests, public documentation), never a private
+agent session, plan file, or chunk ID.
 
 This applies with special force right after you have worked from a plan. The
 plan, the session handoff, and the accumulated working-knowledge you just read

@@ -20,26 +20,14 @@ The package module name is determined from `Project.toml`.
 
 This skill reads source/tests/docs into the main context (unlike `/review-design` and `/review-api`, which delegate the bulk read to a distillation subagent). Cost therefore scales with package size, and depth of analysis degrades when the model is asked to read too much in one pass.
 
-Measure the total character count across `src/`, `ext/`, `test/`, `docs/src/`, `README.md`, and any `examples/` directory:
+Measure the source size first: the total character count across `src/`, `ext/`, `test/`, `docs/src/`, `README.md`, and any `examples/` directory.
 
 ```bash
 find src ext test docs/src examples -type f \( -name '*.jl' -o -name '*.md' \) 2>/dev/null | xargs wc -c 2>/dev/null | tail -1
 # plus README.md
 ```
 
-Apply the **attention ceiling** (window-independent — reflects how much source the model can read carefully in one pass, not how much fits):
-
-- **Under ~250K chars total**: proceed to Phase 1 as written.
-- **~250K–500K chars**: surface the size to the user and offer a strategy menu before proceeding:
-  - (a) Restrict scope to one or two of 2a–2f (which areas matter most to you?).
-  - (b) Restrict scope to a subdirectory of `src/` (e.g., one major submodule).
-  - (c) Use an `Explore`-style subagent for targeted queries per check (loses the "one careful reading pass" benefit but preserves coverage).
-  - (d) Proceed anyway with the understanding that depth will suffer — acceptable for a first-pass scan, not for a thorough review.
-- **Above ~500K chars**: refuse the default mode. Require the user to pick (a), (b), or (c). Do not pretend to do the full review.
-
-These thresholds are about attention, not context capacity: a large context window lets more source fit, but it does not make one careful reading pass of 500K characters any more reliable. If the user wants to push past them, that is their judgment call, and the report should say so.
-
-Record the measurement and the chosen strategy in one line at the top of the eventual report (e.g., "Phase 0: 312K chars total; user chose strategy (a), focusing on 2a and 2c").
+Careful reading degrades past roughly 250K characters regardless of window size. Above that, tell the user and agree on how to narrow scope (by focus area, by submodule, or with per-check subagents) before reading. State the size and scope at the top of the report.
 
 ---
 
@@ -52,7 +40,9 @@ Do **not** invoke `pkg-conceptual-mapper` or `julia-api-inventory` — they woul
 3. `test/` — the test suite is documentation of intended behavior and a good place to spot tests that pass for the wrong reason.
 4. `README.md`, `docs/src/`, and any `examples/` — the user-facing surface. Examples that no longer run, or that demonstrate awkward idioms, are friction.
 
-For large packages, prioritize: files most central to the package's purpose first, then peripheral utilities. If a file is clearly machine-generated or vendored, note it and move on.
+If a file is clearly machine-generated or vendored, note it and move on.
+
+If `DESIGN_REVIEW_PLAN.md` or `API_REVIEW_PLAN.md` exists, cross-reference findings that overlap its chunks rather than re-listing them, so each problem gets one chunk across the three plans.
 
 ---
 
@@ -64,12 +54,12 @@ For large packages, prioritize: files most central to the package's purpose firs
 - "Does the package import non-public symbols from a dependency?" → ExplicitImports.jl (`/freshen-explicit-imports`) catches this reliably across `using`/`import` and qualified-access forms.
 - "Are there declared dependencies no longer used in source?" → Aqua.jl's `test_stale_deps` (`/freshen-aqua`) catches this.
 
-If the user has not yet run those skills on this package, mention it in the report's preamble and recommend running them — but do not attempt the same analysis by hand in this skill. Doing so produces noisier, less reliable findings than the tools, and wastes the reading-pass budget on a problem that is already solved.
+If the user has not yet run those skills on this package, mention it in the report's preamble and recommend running them — but do not attempt the same analysis by hand in this skill: the tools are more reliable.
 
 **In scope — qualitative dep-usage questions tooling cannot answer.** For each `[deps]` entry, identify what *kind* of dependency it is and apply the relevant checks:
 
 - **Interface packages** (Tables, AbstractTrees, ArrayInterface, SciMLBase, MLJModelInterface, CommonSolve, StatsAPI, etc.): does the package implement the *full* interface required for its types to function with the broader ecosystem? E.g., a "Tables-compatible" type that defines `Tables.istable` and `Tables.rows` but not `Tables.schema` will silently fail in some downstream consumers. Look up the actual interface contract — do not guess.
-- **Generic programming via interfaces and traits, vs representation-dependent code.** This is the most valuable check in 2a and the one most worth thinking carefully about. Look for places where the package writes hand-rolled methods that depend on a concrete representation when a generic interface would do. Symptoms:
+- **Generic programming via interfaces and traits, vs representation-dependent code.** Look for places where the package writes hand-rolled methods that depend on a concrete representation when a generic interface would do. Symptoms:
   - `for i in 1:length(v); v[i]; ...` instead of `for x in v` or `for i in eachindex(v)`. The explicit-index form silently breaks for `OffsetArrays`, sparse iteration, generators, etc.
   - `if A isa Matrix ... else ... end` branches that could be handled by dispatching on `AbstractMatrix` or a trait (`IndexStyle`, `ArrayInterface.parent_type`).
   - Direct field access (`x.foo`) on a type owned by another package, when an accessor function exists. Field layouts are not API.
@@ -99,11 +89,11 @@ Read with a skeptical eye. Things to flag:
 - Bare `catch` clauses that swallow exceptions, or `catch e` blocks that log-and-continue when the operation cannot meaningfully proceed.
 - `try` blocks with no `finally` around a resource (file handle, lock) that needs deterministic cleanup.
 - Floating-point comparisons with `==` where `≈` / `isapprox` is intended.
-- Off-by-one risks at boundaries (`1:length(x)` where `eachindex(x)` would be safer; `for i in 1:n-1` patterns).
+- Off-by-one risks at boundaries (`for i in 1:n-1` patterns).
 - Type-unstable code where the instability changes *semantics*, not just performance — e.g., a function that sometimes returns `Int` and sometimes `Vector{Int}` depending on input.
 - Mutation of a shared default argument value (`function f(x, buf=Float64[])` — every caller shares the same buffer).
 - Tests that assert nothing meaningful: `@test foo(x) !== nothing`, `@test_nowarn` around a function that never warns anyway, tests that would pass even if the implementation were `return input`.
-- `@assert` used for input validation (gets compiled out under `--check-bounds=no` in some settings — `throw(ArgumentError(...))` is the right tool).
+- `@assert` used for input validation. `@assert` may be disabled at some optimization levels, so validate inputs with `throw(ArgumentError(...))` instead.
 - `eval` / `@eval` at runtime in performance-sensitive paths.
 - World-age hazards: `@eval` followed by an immediate call within the same function.
 
@@ -133,7 +123,7 @@ Read the README and examples as if you have never seen this package before. For 
 
 ### 2f. Context-dependent checks
 
-These two domains produce confident-sounding false positives when applied speculatively, so they run only when a clear trigger is present in Phase 1. **Decide first whether each trigger is met; if not, write a single line in the report (e.g., "thread-safety: not applicable — no threading primitives") and skip. Do not look for these patterns speculatively.**
+Apply these only when the trigger below is met; applied speculatively they produce confident false positives. If a trigger is not met, say so in one line (e.g., "thread-safety: not applicable — no threading primitives").
 
 #### Thread-safety hazards
 
@@ -177,12 +167,12 @@ For each finding: file and line, what you observed, why it matters, and a sugges
 
 Note clusters of related findings (e.g., "all four `iterate` types are missing `IteratorSize`") so they can be addressed together.
 
-Present the report. **[pause for approval]** Wait for explicit confirmation of which tiers and which specific items to address before writing the plan. Items the user does not select become `dropped` chunks (each with a one-line reason in `Notes`).
+Present the report and ask which items to act on.
 
 ### Interview
 
 Read `~/.claude/skills/review-common/interview.md` for prior-review
-carry-over and the GitHub-issue question before interviewing the user below.
+carry-over, the GitHub-issue question, and the release-strategy question before interviewing the user below.
 
 Before writing the plan, ask the user for a short paragraph (or bullets) covering:
 
@@ -190,33 +180,14 @@ Before writing the plan, ask the user for a short paragraph (or bullets) coverin
 - **Scope of dependency-interface work** — willing to take on full interface implementations, or only fix the obviously broken bits?
 - **Friction threshold** — fix all friction items, or only those that affect the documented common path?
 
-The reply lands verbatim in the plan's `Stated values` section.
-
-Also ask the GitHub-issue question from `~/.claude/skills/review-common/interview.md`.
-
-Also, only if any approved item is likely to be breaking (most bug fixes that change observable behavior count), ask about release strategy: cut a final non-breaking release before the first behavior change? Release between clusters or batch into one terminal release? `decide-later` is acceptable.
+The reply lands verbatim in the plan's `Stated values` section. For the release-strategy question, behavior-changing bug fixes count as breaking.
 
 ---
 
 ## Phase 4 — Write the plan
 
-Convert the approved findings into chunks. The default is one chunk per finding, but **merge before splitting** when findings are small and conceptually unified — same file, same dependency interface, or one coherent fix. Aim for chunks worth a CI cycle and a focused review.
+Convert the approved findings into chunks. Read `~/.claude/skills/review-common/plan-file.md` for the plan schema, chunk sizing, release chunks, and the closing briefing before writing the plan. Merge candidates share a file, a dependency interface, or one coherent fix; cluster labels name the shared goal (e.g., "tables-interface-completion", "error-message-pass").
 
-Items that remain unmerged but are tightly related become a **cluster** (e.g., "tables-interface-completion", "error-message-pass") so the implementer can warn about half-finished clusters.
+Suspicious findings get an `investigate` chunk first. `Breaking: yes` applies only when a fix changes documented behavior.
 
-Chunk kind mapping:
-
-- **Tier 1 definite bugs** → `implement`. Mark `Breaking: yes` only if the fix changes documented behavior that callers may depend on; many bug fixes are non-breaking.
-- **Tier 1 suspicious / needs verification** → `investigate` first, then a follow-up `implement` chunk added by the investigator if confirmed.
-- **Tier 2 interface gaps** → `implement`, usually `Breaking: no` (adding methods is additive).
-- **Tier 2 use of dependency internals** → `implement`, with a note flagging the public alternative; or `investigate` if no clear public alternative exists.
-- **Tier 3 friction** → `implement`, `Breaking: no` for additive fixes (better error messages, additional constructors); `Breaking: yes` only if the friction-fix changes a default value or signature.
-- **Items the user is unsure about** → `decide`.
-
-Read `~/.claude/skills/review-common/plan-file.md` for the plan schema, release chunks, and the closing briefing before writing the plan. Write the plan to `INTEGRATION_REVIEW_PLAN.md` in the project root. In each chunk's description, give the file:line and what the chunk fixes or answers, and reference the originating tier and finding inline.
-
----
-
-## Composing with the other review skills
-
-If `DESIGN_REVIEW_PLAN.md` or `API_REVIEW_PLAN.md` already exists, briefly note this to the user before starting Phase 2: findings that overlap with chunks already in those plans should be cross-referenced rather than re-listed. The goal is one chunk per problem across the three plans, not three chunks for the same problem.
+Write the plan to `INTEGRATION_REVIEW_PLAN.md` in the project root. In each chunk's description, give the file:line and what the chunk fixes or answers, and reference the originating tier and finding inline.

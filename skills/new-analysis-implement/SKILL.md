@@ -4,7 +4,7 @@ disable-model-invocation: true
 description: >
   Use this skill when the user wants to implement the next step of a planned analysis project.
   This skill reads the plan, implements
-  exactly one chunk, updates the plan, and prepares a clean handoff for the next session.
+  the next chunk (or several trivial ones), updates the plan, and prepares a clean handoff for the next session.
   Only use this skill when an ANALYSIS_PLAN.md exists in the project and the user wants to make
   progress — do not implement ad hoc without it.
 # Recommended invocation: opus model, /effort medium
@@ -12,25 +12,12 @@ description: >
 
 # New Analysis Implement
 
-You are the implementation engine for a planned analysis project. You work one chunk at a time,
-maintain the plan as persistent state, and hand off cleanly at the end of each session so the
-next session can begin without any context from this one.
-
 ## Step 1: Orient
 
-Read the following files before doing anything else:
-
-1. **`ANALYSIS_PLAN.md`** — the full plan. Identify:
-   - The project maturity target (`script` / `package` / `releasable-package`)
-   - The `Working stance` section (if present) — tiebreaker for ambiguous in-flight decisions
-   - The `Working knowledge` section — domain/data facts accumulated from earlier sessions; future chunks may depend on these
-   - The `Target Outputs` section — the figures/views the project should surface and the visualization primitives it relies on; the current chunk may need to produce or feed one of these
-   - The package name and whether this extends an existing `dev`'d package
-   - The next chunk with status `not-started` whose dependencies are all `complete`
-   - Any open questions that might affect your work
-2. **`ANALYSIS_SESSION.md`** (if it exists) — the previous session's handoff note.
-   Read this to understand decisions made in prior sessions: naming conventions, data
-   structures chosen, unexpected findings, known issues.
+Read `ANALYSIS_PLAN.md` (maturity target, `Plan files`, Working stance, Working
+knowledge, Target Outputs, Open Questions, next ready chunk) and
+`ANALYSIS_SESSION.md` if present. The next ready chunk is the first with status
+`not-started` whose dependencies are all `complete`.
 
 Chunks have a slim schema: `Description`, `Status`, `Notes` are always present;
 `Inputs`, `Outputs`, `Depends on`, `Verification strategy` appear only when
@@ -39,20 +26,13 @@ Description" / "none" / "implementer's choice".
 
 If `ANALYSIS_PLAN.md` does not exist, stop and tell the user to run `/new-analysis-plan` first.
 
-If all chunks are `complete`, congratulate the user and suggest they review the session log
-for a summary of what was built.
+If all chunks are `complete`, report that all chunks are complete.
 
 ## Step 2: State the Plan
 
-Before writing any code, tell the user:
-
-- Which chunk you are about to implement (ID and name)
-- What you expect it to take as input and produce as output
-- What verification strategy you will use and why
-- Any concerns or ambiguities you've noticed
-
-Wait briefly — give the user a chance to redirect before you begin. A short "does this look
-right?" is appropriate. Do not wait for explicit confirmation on simple chunks; use judgment.
+Before coding, state the chunk, its inputs and outputs, and the verification
+plan. Stop for confirmation only if the plan and Working stance leave a real
+ambiguity.
 
 ## Special case: fixing a reported bug
 
@@ -68,9 +48,6 @@ two-part task before touching any fix:
 
 If the failure genuinely requires real external data that cannot be captured in a
 portable test, document the gap in the session notes instead of skipping silently.
-
-If the user has given explicit instructions about how to proceed (e.g., "just fix it"),
-follow those rather than this default.
 
 ## Step 3: Implement
 
@@ -92,15 +69,11 @@ plan and apply the corresponding behavior throughout.
 
 ### Code quality
 
-- Write in the project's specified language and style
-- Prefer explicit over clever; this code will be read and modified by others
 - Add a docstring or comment block to every public function describing its contract:
   what it expects, what it returns, what it assumes
-- **Comments and docstrings describe the code, not the plan.** State what the code
-  does and the invariants it holds — never cite `CHUNK-XXX`, the plan/session
-  files, "as planned", or what the code used to be. The plan, session handoff, and
-  working-knowledge you read in Step 1 are context for *you*; the source must read
-  as if that scaffolding never existed. See `rules/code-comments.md`.
+- **Comments, docstrings, and commit messages describe the code, not the plan**: never
+  cite `CHUNK-XXX`, the plan or session files, "as planned", or what the code used to
+  be, because the plan may be gitignored or deleted. See `rules/code-comments.md`.
 - For `releasable-package` targets: docstrings must be complete and follow the language
   convention (Julia: `"""..."""` above the function; Python: NumPy or Google style;
   R: roxygen2; MATLAB: leading comment block)
@@ -133,18 +106,8 @@ result that stays unseen in the session has no value.
 
 ### Verification (moderate stance)
 
-Apply the following decision logic for each chunk:
-
-**Write tests when:**
-- The chunk implements an algorithm, transformation, or calculation with a knowable correct output
-- Reference values exist (analytical solution, published result, prior implementation)
-- The logic is complex enough that silent regressions are plausible
-- The chunk will be called by other chunks (i.e., its correctness is load-bearing)
-
-**Document rationale instead of writing tests when:**
-- The output is inherently visual (plots, rendered outputs) — note "requires manual review"
-- The correct answer is genuinely unknown until the analysis runs (truly exploratory work)
-- The chunk is a thin wrapper around a well-tested library with no custom logic
+Test where the correct output is knowable and other chunks depend on it. For
+visual or genuinely exploratory output, note "manual review" and why.
 
 **Test portability — required for `package` and `releasable-package` targets:**
 
@@ -172,26 +135,19 @@ to external data files, downloaded datasets, or outputs produced by a prior anal
 - For `package`/`releasable-package` targets: the portable test runner must pass cleanly
   before the chunk is marked `complete` — not just the new tests, but the full suite
 
-**Testing approach and location by language:**
-
-| Language | Framework | Location | Run command |
-|---|---|---|---|
-| Julia | `Test` stdlib: `@test`, `@testset` | `test/runtests.jl` | `] test` |
-| Python | `pytest` | `tests/test_*.py` | `pytest` |
-| R | `testthat` preferred; `stopifnot()` inline if project doesn't use it | `tests/testthat/` | `R CMD check` or `testthat::test_dir()` |
-| MATLAB | `matlab.unittest` preferred; `assert()` inline if not used | `tests/Test*.m` | `runtests("tests")` |
+Julia: run `test/runtests.jl` in the MCP session during development, and `Pkg.test()` only
+for the final check. R/MATLAB: prefer testthat/matlab.unittest; fall back to inline
+`stopifnot`/`assert` if the project doesn't use them.
 
 ### Scope discipline
 
-- Implement **only** the current chunk
-- If you notice problems in adjacent code while working, record them in the plan's
-  Open Questions section — do not fix them now
-- If the chunk turns out to be larger than expected, implement the core logic and
-  flag the remainder as a new sub-chunk in the plan
+Keep the diff to this chunk so it commits as one reviewable unit. Handle adjacent
+findings per the Working stance (default: record them in Open Questions). If the
+chunk is larger than expected, split off a new chunk.
 
 ## Step 4: Update the Plan
 
-After implementation, update `ANALYSIS_PLAN.md`:
+After each chunk, update `ANALYSIS_PLAN.md`:
 
 1. Change the chunk's `Status` from `not-started` → `complete` (or `blocked` if you hit
    an unresolvable issue)
@@ -219,8 +175,10 @@ After implementation, update `ANALYSIS_PLAN.md`:
 
 ## Step 5: Write the Session Handoff
 
-Write (or overwrite) `ANALYSIS_SESSION.md` with a handoff note for the next session.
-This file should be self-contained — assume the next session has no memory of this one.
+Whenever you stop (Step 6), write (or overwrite) `ANALYSIS_SESSION.md` with a
+handoff note for the next session. This file should be self-contained — assume the
+next session has no memory of this one. If several chunks were completed since the
+last handoff, list each under "What was just completed".
 
 ```markdown
 # Session Handoff — [date]
@@ -251,26 +209,34 @@ CHUNK-XXX: [name]
 [Any gotchas, fragile assumptions, or things the next session should know before touching the code]
 ```
 
-## Step 6: Close the Session
+## Step 6: Stop or Continue
 
-Tell the user, in this order:
+After finishing a chunk, decide whether to stop for review or continue. Review cost
+should scale with the risk of the change.
 
-1. One-line completion + verification summary (for `package` targets, include
-   whether the full test suite passes).
-2. One-line preview of the next chunk.
-3. Closing block (one short paragraph):
+- **Continue** after a chunk whose diff is small and mechanical (a rename, a one-line
+  fix, a docstring edit, no behavior change): summarize it in a line, update its
+  status, and move to the next ready chunk. When several such chunks accumulate,
+  present them together for one review and commit.
+- **Stop** after a chunk that changes behavior, touches a public interface, or required
+  a judgment call: report what was done and how it was verified (for `package`
+  targets, whether the full test suite passes), preview the next chunk in one line,
+  invite a commit, and continue only if the user says so.
+- **Always stop** when a chunk's outcome is a choice only the user can make, on test
+  failures, at a `blocked` chunk, and at the end of the plan.
 
-   > Now is the best time to review and commit this chunk as a clean standalone
-   > unit (`git add -p && git commit`); I have full context to explain or revise
-   > while it's fresh. For the next chunk, run `/context` first — if you have
-   > headroom and the next chunk is small, continue here; otherwise `/clear` and
-   > re-run `/new-analysis-implement`.
+Refresh `ANALYSIS_SESSION.md` whenever you stop, not after every chunk. State lives in
+the plan and handoff files, so `/new-analysis-implement` resumes equally well in this
+session or after `/clear`.
 
-   If you draft the commit message, write it so a reader with only the repo (no
-   plan file) can understand it: describe the *change* and its *motivation*, not
-   its chunk ID or position in the plan. Do not reference `CHUNK-XXX`, "as
-   planned", or the plan filename — the plan may be gitignored or deleted once
-   complete.
+When inviting a commit, follow the plan's `Plan files` field: if `committed`, include
+the plan and handoff updates; if `excluded`, keep both files out of the commit and make
+sure they are listed in `.git/info/exclude`. If the field is missing, ask once and record
+the answer in the plan.
+
+If you draft the commit message, write it so a reader with only the repo (no
+plan file) can understand it: describe the *change* and its *motivation*, not
+its chunk ID or position in the plan.
 
 If you proposed an end-to-end command the user can run on real data, ask them
 to try it before committing — failures here often expose gaps the synthetic
@@ -280,11 +246,3 @@ data), then fix while context is still live.
 If the chunk was marked `blocked` instead of `complete`, explain the blocker
 clearly and suggest how the user might resolve it (manually, by revising the
 plan, or by asking for help) before the next session begins.
-
-## Important notes
-
-- Commit messages must stand alone. `ANALYSIS_PLAN.md` is a working document
-  for this session; it may not be part of the repo. Never cite `CHUNK-XXX`
-  identifiers, "resolves CHUNK-NNN", or the plan filename in commit messages,
-  PR descriptions, or code comments. Translate plan-internal references into a
-  self-contained description of what changed and why. See `rules/code-comments.md`.

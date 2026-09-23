@@ -103,11 +103,14 @@
   GitHub is also a social media environment and I do not want you representing
   me without consent.
 
-- Comments, docstrings, and commit messages must stand on their own for a reader
-  who has only the repository: state what *is* true about the code now, not its
-  history, its motivation, or the plan it came from. This is a frequent failure
-  point — re-read the diff's comments before proposing a commit. Full guidance
-  and examples: `rules/code-comments.md`.
+- Comments and docstrings must stand on their own for a reader who has
+  only the repository: state what *is* true about the code now, not
+  its history, its motivation, or the plan it came from. This is a
+  frequent failure point — re-read the diff's comments before
+  proposing a commit. Full guidance and examples:
+  `rules/code-comments.md`. History is more acceptable in commit
+  messages, but it should only reference publicly available sources,
+  never private user-agent sessions.
 
 - Similar to the above, do not commit planning documents, agent conversations,
   narratives about benchmark results, etc., to reusable packages. Such files

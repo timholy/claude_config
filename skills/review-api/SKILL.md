@@ -12,7 +12,7 @@ The package module name is determined from `Project.toml`.
 
 ## Phase 1 — Inventory the public API
 
-Invoke the `julia-api-inventory` subagent on the current working directory. It will return a structured inventory of all public method signatures. Work from that inventory — do not re-read the source — to run the convention checks below.
+Invoke the `julia-api-inventory` subagent on the current working directory. It will return a structured inventory of all public method signatures. Work from the inventory rather than re-reading `src/`: this review is about signatures and conventions, and reading implementations is `/review-integration`'s job. Open a specific file only to confirm a finding.
 
 ---
 
@@ -32,7 +32,7 @@ Check whether the function also supports `dims` as a `Tuple` for operating over 
 
 In Julia, the convention is: data comes first, configuration/options come after (as positional or keyword args). Flag:
 - Functions where a mode, type selector, or configuration value is the *first* positional argument and data is second.
-- Functions where a callable (function argument) is not in the first position when the function is reduction/transform-like — exception: `map(f, A)` puts `f` first, which is also idiomatic when the function is primary. Use judgment: is the function more like `map` (callable is the point) or more like `sort` (the data is the point, `by=` is a modifier)?
+- Functions where a callable (function argument) is not in the first position when the function is reduction/transform-like (`do` blocks require the callable first) — exception: `map(f, A)` puts `f` first, which is also idiomatic when the function is primary. Use judgment: is the function more like `map` (callable is the point) or more like `sort` (the data is the point, `by=` is a modifier)?
 
 ### 2c. In-place / out-of-place pairing
 
@@ -63,28 +63,24 @@ For functions that return a new array, check:
 - Is the output type/eltype hard-coded when it could be inferred from the input via `similar`?
 - Is there a way for the caller to provide a pre-allocated output buffer? If not, and the function is likely to be called in a hot loop, flag the absence of an in-place variant (covered by 2c) and note the allocation concern.
 
-### 2h. `do`-block compatibility
-
-Functions whose first argument is a callable should be compatible with `do`-block syntax by putting the callable first. Flag functions where a callable argument exists but is not in the first position, making `do` blocks unusable.
-
-### 2i. Keyword passthrough
+### 2h. Keyword passthrough
 
 Functions that wrap another function (from Base or another package) should generally accept and forward `kwargs...` rather than listing a fixed subset of the underlying function's keywords. Flag functions that explicitly list keywords from an underlying function without forwarding the rest, unless there is a good reason to restrict them.
 
-### 2j. Internal naming consistency
+### 2i. Internal naming consistency
 
 Across the package's own API (not by comparison with Base), look for:
 - Analogous operations that are named inconsistently (e.g., one uses `compute_`, another uses `make_`, another uses `build_` for structurally similar operations)
 - Functions that differ in argument order for no apparent reason compared to closely related functions in the same package
 - Inconsistent keyword argument names across related functions (e.g., `dims` in one function but `dim` in another, or `tol` vs `atol` for tolerance)
 
-### 2k. Overly-restrictive type annotations
+### 2j. Overly-restrictive type annotations
 
-Argument types should generally be tight enough to control dispatch. Look for signatures that appear to be inappropriately narrow. For the special case of parametric struct constructors, see 2l.
+Argument types should generally be tight enough to control dispatch. Look for signatures that appear to be inappropriately narrow; see the argument-annotation guidance in CLAUDE.md. For the special case of parametric struct constructors, see 2k.
 
-### 2l. Parametric struct constructor design
+### 2k. Parametric struct constructor design
 
-For each type with type parameters, examine its constructor methods in the inventory. This check may read the constructor method bodies specifically (an exception to the inventory-only rule), since signatures alone do not reveal coercion logic. Flag:
+For each type with type parameters, examine its constructor methods in the inventory, and read the constructor bodies, since signatures alone do not reveal coercion logic. Flag:
 
 - **Inner constructor that constrains its value arguments.** Written `MyStruct{A,B}(a::A, b::B) where {A,B}` (arguments echoing the parameters) rather than `MyStruct{A,B}(a, b) where {A,B}`. The constrained form disables the conversion the field declarations + `new` would otherwise perform, so a call like `MyStruct{Float64}(1, 0)` fails with a `MethodError`. Constraints in the `where` that express *relationships among parameters* (e.g. `A<:AbstractArray{T,N}`) are correct and must stay — the flag is only for constraints on the argument *values*.
 - **Custom constructors that duplicate the auto-generated ones.** by default Julia creates two constructors, an inner
@@ -94,9 +90,9 @@ constructor `MyStruct{A,B}(a,b) = new{...}(...)` and an outer constructor `MyStr
 
 The suggested change for any such finding should include a test that the reachable call forms produce equal results for the same inputs. Fixing these is normally non-breaking (a looser signature accepts a strict superset; cascade methods are additions) — place them in Tier 2 unless a specific change drops a previously-accepted call.
 
-### 2m. `one` vs `oneunit`
+### 2l. `one` vs `oneunit`
 
-`one(T)` is *multiplicative identity* and not strictly required to be of type `T` (example: unitful quantities); `oneunit(T)` is *additive unity* and must be of type `T`.
+`one(x)` is the multiplicative identity and need not have `x`'s type (for Unitful quantities it doesn't); `oneunit(x)` has `x`'s type. Flag `one` where a value of the input's type is needed.
 
 ---
 
@@ -115,12 +111,12 @@ List each finding.
 
 Note clusters of related changes (e.g., "all dimension arguments across 5 functions") that should be handled together to avoid a partially-modernized API. Clusters may span tiers — a Tier 1 signature change and the Tier 2 deprecation shim that supports it are part of the same cluster, not separate ones.
 
-Present the report to the user. **[pause for approval]** Wait for explicit confirmation of which tiers and specific items to address before writing the plan. Items the user does not select become individual `dropped` chunks (each with a one-line reason in `Notes`) so the plan reflects considered choices, not just acted-upon ones.
+Present the report and ask which items to act on.
 
 ### Interview
 
 Read `~/.claude/skills/review-common/interview.md` for prior-review
-carry-over and the GitHub-issue question before interviewing the user below.
+carry-over, the GitHub-issue question, and the release-strategy question before interviewing the user below.
 
 Before writing the plan, ask the user for a short paragraph (or bullets)
 covering:
@@ -131,50 +127,20 @@ covering:
 The reply lands verbatim in the plan's `Stated values` section as the
 implementer's tiebreaker.
 
-Also ask the GitHub-issue question from `~/.claude/skills/review-common/interview.md`.
-
-Also, only if any approved item is Tier 1 (breaking), ask about release strategy:
-cut a final non-breaking release before the first breaking change? If multiple
-breaking clusters, release between them or batch into one terminal release?
-`decide-later` is acceptable — the implementer will ask at the relevant moment.
-
 ---
 
 ## Phase 4 — Write the plan
 
-Convert the approved tiered findings into chunks. The default is one chunk per
-approved item, but **merge before splitting** when items are small and
-conceptually unified — same function, same keyword, or one coherent concept
-(e.g., "modernize `sort`'s configuration to keywords" covering `lt`, `by`, and
-`rev` together rather than three trivial chunks). Merging may cross tiers: if
-`Stated values` indicates aggressive breaking-change tolerance, prefer landing
-a Tier 1 signature change and its Tier 2 deprecation shim as one chunk rather
-than two separate PRs on the same surface. A merged chunk takes the strictest
-flag of its constituents (`Breaking: yes` if any constituent is breaking).
-Aim for chunks that are worth a CI cycle and a focused review; trivial
-standalone chunks that force the user to wait on CI for a few-line change are
-an anti-pattern.
+Convert the approved tiered findings into chunks. Read
+`~/.claude/skills/review-common/plan-file.md` for the plan schema, chunk
+sizing, release chunks, and the closing briefing before writing the plan. A
+merged chunk covers one function, one keyword, or one concept (e.g., modernize
+`sort`'s configuration to keywords, covering `lt`, `by`, and `rev` in one chunk).
 
-Items that remain unmerged but are tightly related (e.g., "all dimension
-arguments across 5 functions") become a **cluster** of chunks sharing a
-`Cluster` label so the implementer can warn about half-modernized clusters.
-Clusters may span tiers; the breaking flag remains per-chunk.
+Tiers map to `implement` chunks, with `Breaking: yes` only for Tier 1. A
+deprecation shim alone is not breaking. Items the user is unsure about become
+`decide`, and items needing research become `investigate`.
 
-Chunk kind mapping:
-
-- **Tier 1 (breaking)** → `implement`, `Breaking: yes`.
-- **Tier 2 (non-breaking)** → `implement`, `Breaking: no`. If the change requires
-  a deprecation shim that itself counts as a signature addition, still
-  `Breaking: no`.
-- **Tier 3 (internal consistency)** → `implement`, `Breaking: no`, usually safe
-  to do early.
-- **Items the user is unsure about** → `decide`. The implementer will pose the
-  question with originating-finding context.
-- **Items requiring upstream investigation** (e.g., "audit all call sites") →
-  `investigate`.
-
-Read `~/.claude/skills/review-common/plan-file.md` for the plan schema,
-release chunks, and the closing briefing before writing the plan. Write the
-plan to `API_REVIEW_PLAN.md` in the project root. In each chunk's description,
+Write the plan to `API_REVIEW_PLAN.md` in the project root. In each chunk's description,
 give the current signature → proposed signature, with rationale by analogy to
 Base, and reference the originating tier / convention / function name inline.

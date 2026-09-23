@@ -1,5 +1,5 @@
 ---
-description: Review a Julia package's design for conceptual coherence: scope, type hierarchy, overlaps, abstraction level, and composability
+description: "Review a Julia package's design for conceptual coherence: scope, type hierarchy, overlaps, abstraction level, and composability"
 ---
 
 Review the Julia package in the current working directory for conceptual design issues. This is not a correctness check or a convention check — assume the code runs and follows modern Julia idioms. The question is whether the package's design is internally coherent: does it have a clear identity, a sensible type hierarchy, a consistent level of abstraction, and an API that composes naturally without exposing implementation accidents?
@@ -12,13 +12,13 @@ The package module name is determined from `Project.toml`.
 
 ## Phases 1 + 2 — Understand the package and build a conceptual map
 
-Invoke the `pkg-conceptual-mapper` subagent on the current working directory. It will return a **purpose summary** (Phase 1) and a **conceptual map** of types and operations (Phase 2). Work from those two artifacts — do not re-read the source — to run the coherence checks below.
+Invoke the `pkg-conceptual-mapper` subagent on the current working directory. It will return a **purpose summary** (Phase 1) and a **conceptual map** of types and operations (Phase 2). Work from the mapper's output rather than re-reading `src/`: this review is about concepts, and reading implementations is `/review-integration`'s job. Open a specific file only to confirm a finding.
 
 ---
 
 ## Phase 3 — Coherence checks
 
-Work through each of the following. For each finding, record: what you observed, why it may be a problem, and what question you would ask the author to determine whether it is intentional.
+For each finding, record: what you observed, why it may be a problem, and what question you would ask the author to determine whether it is intentional.
 
 ### 3a. Scope coherence
 
@@ -104,12 +104,12 @@ Structure the report in three sections:
 
 End the report with a short paragraph characterizing the overall design: what works well, what the main tension is (if any), and what the one or two highest-leverage changes would be if the author wanted to address the findings.
 
-Present the report to the user and discuss. Do not propose specific code changes yet.
+Present the report. Hold detailed code proposals until the author has said which findings reflect intent.
 
 ### Interview
 
 Read `~/.claude/skills/review-common/interview.md` for prior-review
-carry-over and the GitHub-issue question before interviewing the author below.
+carry-over, the GitHub-issue question, and the release-strategy question before interviewing the author below.
 
 Before writing the plan, ask the author for a short paragraph (or bullets)
 covering:
@@ -123,13 +123,6 @@ The reply lands verbatim in the plan's `Stated values` section and is the
 implementer's tiebreaker for ambiguous decisions. The author may also push
 back on individual findings ("this is intentional, here's why") — those
 become `dropped` chunks.
-
-Also ask the GitHub-issue question from `~/.claude/skills/review-common/interview.md`.
-
-Also, only if any acted-upon finding is likely to be breaking, ask about
-release strategy: cut a final non-breaking release before the first breaking
-change? Release between clusters or batch into a terminal breaking release?
-`decide-later` is acceptable — the implementer will ask at the relevant moment.
 
 ---
 
@@ -147,26 +140,11 @@ on. For each, classify as:
 - `dropped` — the author has chosen not to act on this finding. Record the
   reason briefly in the chunk's `Notes`.
 
-The default is one chunk per acted-upon finding, but **merge before splitting**
-when findings are small and conceptually unified — touching the same type, the
-same operation, or one coherent design move. Merging may pair a breaking
-change with its non-breaking deprecation shim into a single chunk; if `Stated
-values` indicates aggressive breaking-change tolerance, prefer this over
-shipping the shim and the new signature in separate PRs. A merged chunk takes
-the strictest flag of its constituents (`Breaking: yes` if any constituent is
-breaking). Aim for chunks worth a CI cycle and a focused review; trivial
-standalone chunks that force the user to wait on CI for a few-line change are
-an anti-pattern.
-
-Items that remain unmerged but are tightly related become a **cluster** (e.g.,
-"type-hierarchy-cleanup", "composability-with-base") so the implementer can
-warn the author about half-modernized clusters. Clusters may span breaking and
-non-breaking work; the breaking flag remains per-chunk.
-
-For each finding flagged as `Breaking`, mark the chunk accordingly so the
-implementer triggers the deprecation/version-bump machinery.
-
 Read `~/.claude/skills/review-common/plan-file.md` for the plan schema,
-release chunks, and the closing briefing before writing the plan. Write the plan to `DESIGN_REVIEW_PLAN.md`
-in the project root. In each chunk's description, say what the chunk does or
+chunk sizing, release chunks, and the closing briefing before writing the plan.
+For design findings, merge candidates touch the same type, the same operation,
+or one coherent design move; cluster labels name the move (e.g.,
+"type-hierarchy-cleanup", "composability-with-base").
+
+Write the plan to `DESIGN_REVIEW_PLAN.md` in the project root. In each chunk's description, say what the chunk does or
 asks and reference the originating finding inline.

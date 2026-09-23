@@ -1,16 +1,12 @@
 ---
-description: Implement the next chunk of a planned design, API, or integration review. Reads DESIGN_REVIEW_PLAN.md, API_REVIEW_PLAN.md, or INTEGRATION_REVIEW_PLAN.md, implements one chunk (with a narrow batch exception for `decide` chunks), updates the plan, and prepares a clean handoff for the next session.
+description: Implement the next chunk of a planned design, API, or integration review. Reads DESIGN_REVIEW_PLAN.md, API_REVIEW_PLAN.md, or INTEGRATION_REVIEW_PLAN.md, implements chunks with review stops scaled to each change's risk, updates the plan, and prepares a clean handoff for the next session.
 model: opus
 effort: medium
 ---
 
 # Review Implement
 
-You are the implementation engine for a planned design, API, or integration review. You work
-one chunk at a time, maintain the plan as persistent state, and hand off cleanly
-so the next session can begin without context from this one. Use this skill only
-when a `DESIGN_REVIEW_PLAN.md`, `API_REVIEW_PLAN.md`, or `INTEGRATION_REVIEW_PLAN.md`
-exists in the project root.
+Use only when a review plan file exists in the project root.
 
 ## Step 1: Orient
 
@@ -23,41 +19,35 @@ Detect which plan file is present:
 If more than one exists, ask which one to work on this session. If none exist, stop and
 tell the user to run `/review-design`, `/review-api`, or `/review-integration` first.
 
-Read `~/.claude/skills/review-common/plan-file.md` for the plan-file schema
-before reading the plan. Then read, in order:
+Read `~/.claude/skills/review-common/plan-file.md`, the plan, and the matching
+SESSION file (`DESIGN_REVIEW_SESSION.md`, `API_REVIEW_SESSION.md`, or
+`INTEGRATION_REVIEW_SESSION.md`) if present. `Stated values` breaks ties, and
+`Release strategy` and `Decisions` are binding.
 
-1. The plan file. Identify:
-   - Package name, current version, kind (design, api, or integration).
-   - The `Stated values` section — this is the tiebreaker for ambiguous decisions.
-   - The `Release strategy` section — pre-breaking release? inter-cluster releases?
-   - Any answers already recorded in `Decisions`.
-   - The next chunk(s) with status `not-started` whose dependencies are all `complete`.
-   - Whether the current chunk belongs to a cluster with siblings still `not-started` — relevant when picking and when closing.
-2. The matching session handoff (`DESIGN_REVIEW_SESSION.md`,
-   `API_REVIEW_SESSION.md`, or `INTEGRATION_REVIEW_SESSION.md`) if present — this is the previous session's note to you.
-
-Chunks have a slim schema: `Kind`, `Description`, `Status`, `Notes` are always present; `Breaking`, `Depends on`, and `Cluster` are present only when non-default. Treat absence of those optional fields as `no` / `none`.
-
-If every chunk is `complete` or `dropped`, congratulate the user and suggest
-reviewing the session ledger plus the matching `_SESSION.md` files in git
-history for a summary. If the plan's Metadata contains an `Issue` entry that
-is not `n/a`, remind the user to close that issue.
+If every chunk is `complete` or `dropped`, point the user to the session ledger
+for a summary. If the plan's Metadata contains an `Issue` entry that is not
+`n/a`, remind the user to close that issue.
 
 ## Step 2: Pick the next chunk(s)
 
-Default rule: **one chunk per session**. Two narrow exceptions:
+A chunk is ready when it is `not-started` and all its dependencies are
+`complete`. Batch all ready `decide` chunks: they produce no diff, and answering
+them up front unblocks downstream `implement` chunks.
 
-1. **Batch all ready `decide` chunks**. They produce no diff and are cheap to
-   answer; doing them up front unblocks downstream `implement` chunks.
-2. **Continuation within the same session**: only if the user explicitly asks.
-   Recommend they run `/context` first. If context is comfortably below the
-   warning threshold and the next chunk is small or closely related, proceeding
-   without `/clear` is fine. Otherwise prefer a clean break.
+Say which chunk you are taking, how you'll verify it, and any concerns, then
+proceed. If the chunk is part of a cluster, name the cluster and how many
+siblings remain.
 
-Before doing any work, tell the user which chunk(s) you intend to take, what
-verification you plan, and any concerns. If the chunk is part of a cluster,
-mention which cluster and how many siblings remain. Pause briefly for
-redirection — do not demand explicit confirmation on routine chunks.
+After finishing a chunk, decide whether to stop for review or continue. Review
+cost should scale with the risk of the change. A chunk whose diff is small and
+mechanical (a rename, a one-line fix, a docstring edit, no behavior change)
+does not justify a full stop: summarize it in a line, update its status, and
+continue; when several such chunks accumulate, present them together for one
+review and commit. A chunk that changes behavior, touches a public interface,
+or required a judgment call gets a stop (Step 7); continue only if the user
+says so. Always stop at `decide` chunks, on test failures or new ambiguities,
+and at the end of the plan. Refresh the session handoff (Step 6) whenever you
+stop, not after every chunk.
 
 ## Step 3: Implement, by chunk kind
 
@@ -66,7 +56,7 @@ redirection — do not demand explicit confirmation on routine chunks.
 This is CHUNK-001 in every plan. It establishes the baseline before any change.
 
 - Confirm working tree is clean (`git status`). If not, surface the issue and stop.
-- Run the full test suite via the MCP Julia session.
+- Run the full test suite with `include("test/runtests.jl")` in the MCP Julia session.
 - Run `Test.detect_ambiguities(MyPkg)` and record the count.
 - Note the current `Project.toml` version.
 - Record clean-tree status, test result, ambiguity count, and starting commit/version directly in this chunk's `Notes`. Mark the chunk `complete`. No commit.
@@ -80,8 +70,7 @@ can proceed.
 - Pose the question. If you have a recommendation, give it briefly, grounded in
   `Stated values`.
 - Capture the user's answer in the plan's `Decisions` section, tagged with the
-  chunk ID. Be concise but include enough rationale to reconstruct the choice
-  later.
+  chunk ID, with enough rationale to reconstruct the choice later.
 - Mark `complete`. No commit unless the answer demands an immediate doc edit.
 
 ### Kind: `investigate`
@@ -103,7 +92,8 @@ can proceed.
    - Migrate all internal call-sites within the package (tests, docstrings,
      examples, internal callers).
 3. Add the planned tests.
-4. Run the full test suite via MCP.
+4. Run the full test suite with `include("test/runtests.jl")` in the MCP Julia
+   session. Reserve `Pkg.test()` for the final check before a PR.
 5. Run `Test.detect_ambiguities(MyPkg)` and compare against the baseline. Flag
    any new ambiguities; investigate before declaring the chunk complete.
 6. Stage the changes for the user's review. Do not commit yourself.
@@ -150,7 +140,6 @@ After implementation:
 1. Update `Status` to `complete` / `blocked` / `dropped` (one-line reason for the
    latter two).
 2. Fill `Notes` with decisions, deviations, and anything the next session needs.
-   Detailed prose belongs in the SESSION handoff (Step 6), not here.
 3. Add any new chunks discovered during work in dependency order.
 4. Append one line to the session ledger at the bottom of the plan:
 
@@ -167,80 +156,52 @@ After implementation:
 
 ## Step 6: Write the session handoff
 
-Write (overwriting) the session handoff matching the plan kind
-(`DESIGN_REVIEW_SESSION.md`, `API_REVIEW_SESSION.md`, or `INTEGRATION_REVIEW_SESSION.md`):
+Whenever you stop, write (overwriting) the session handoff matching the plan
+kind (`DESIGN_REVIEW_SESSION.md`, `API_REVIEW_SESSION.md`, or
+`INTEGRATION_REVIEW_SESSION.md`). It records only what the next session cannot
+recover from the plan or `git status`:
 
 ```markdown
 # Session Handoff — YYYY-MM-DD
 
-## Plan
-[DESIGN|API]_REVIEW_PLAN.md — [package name, current version]
+## In progress
+[CHUNK-XXX and what remains, or "none"]
 
-## What was just completed
-CHUNK-XXX: [name]
-[2–3 sentences describing what was implemented.]
-
-## Key decisions / shim choices
+## Shim choices
 - ...
 
-## State of the codebase
-- Files modified: [list]
-- Test suite: [pass / fail / n/a]
-- Ambiguity count: [N (delta from baseline, or "n/a")]
-- Staged but uncommitted: [yes / no]
+## Fragile assumptions and gotchas
+- ...
 
-## Cluster status
-- [cluster-label]: X of Y complete
-
-## Next chunk
-CHUNK-XXX: [name] — [brief]
-
-## Watch out for
-[gotchas, fragile assumptions, things the next session should know]
+## Test and ambiguity state
+[only if changed from the preflight baseline: test result, ambiguity count and delta]
 ```
 
-## Step 7: Close the session
+## Step 7: Stop for review
 
-Tell the user, in this order:
+Tell the user:
 
-1. One-line completion + verification summary. If a cluster has remaining
-   chunks, name it and how many remain (half-finished clusters are a known
-   failure mode).
-2. One-line preview of the next chunk.
-3. Closing block (one short paragraph):
+1. What was done and how it was verified, in a line per chunk since the last
+   stop.
+2. What's next.
+3. Any cluster left half-finished, and how many of its chunks remain.
 
-   > Now is the best time to review and commit this chunk as a clean standalone
-   > unit (`git add -p && git commit`); I have full context to explain or revise
-   > while it's fresh. For the next chunk, run `/context` first — if you have
-   > headroom and the next chunk is small, continue here; otherwise `/clear` and
-   > re-run `/review-implement`.
+Then invite a commit (`git add -p && git commit`) while you still have the
+context to explain or revise the change. State lives in the plan and handoff
+files, so `/review-implement` resumes equally well in this session or after `/clear`.
 
-   If you draft the commit message, write it so a reader with only the repo (no
-   plan file) can understand it: describe the *change* and its *motivation*, not
-   its chunk ID or position in the plan. Do not reference `CHUNK-XXX`, "as
-   planned", or the plan filename — the plan may be gitignored or deleted once
-   complete.
-
-If this chunk just *completed* a cluster, add a one-line PR nudge (consider
-opening a PR for the cluster now, or hold for a terminal bundle). Skip on
-`decide` / `investigate` chunks that produced no commit.
-
-If a `release-baseline` or `release-breaking` chunk just completed, also remind
-the user that registering the release on the Julia registry is a separate
-action from the commit/tag.
+If a cluster was just completed, add a one-line PR nudge (open a PR for the
+cluster now, or hold for a terminal bundle). Skip on `decide` / `investigate`
+chunks that produced no commit.
 
 ## Important notes
 
-- Commit messages must stand alone. The plan file is a working document for
-  this session; it may not be part of the repo. Never cite `CHUNK-XXX`
-  identifiers, "resolves CHUNK-NNN", or the plan filename in commit messages,
-  PR descriptions, or code comments. Translate plan-internal references into a
-  self-contained description of what changed and why. See `rules/code-comments.md`.
-- Do not invent new chunks unless the work demands it; trust the plan.
+- Commit messages describe the change and its motivation; comments and
+  docstrings follow `rules/code-comments.md`. Neither cites chunk IDs or the
+  plan file, which may be deleted.
 - If `Stated values` would justify a different choice than the originating
   finding suggested, follow `Stated values` and record the divergence in
   `Notes`.
-- Do not register a release on the user's behalf — releases are user actions.
 - If the user reports a regression after a chunk landed, treat it as a new
   chunk: write a failing test first (if reproducible without external data),
   add it to the plan, then fix.
