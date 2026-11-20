@@ -52,19 +52,11 @@ description: This skill is a "style guide" for contributing to publication-quali
   details, but not the reverse. In some cases, a brief illustration, concrete
   example, illuminating counterfactual, or analogy can help build that intuition.
 
-  A reader who stops after the opening paragraph should be able to say what
-  questions or challenges the section will settle, why it is not trivially
-  settled, and what the answer will hinge on. A rhetorical question with no
-  stakes attached may not meet this standard. It should not read like an
-  abstract or table of contents for the section.
-
-  An opening is not a table of contents. Give the stakes and the few key terms
-  the reader should watch for; leave out roadmaps of every subsection and terms
-  that are defined later. An opening that previews all the details asks the
-  reader to absorb concepts not yet introduced, and blurs the few that matter.
-  
-  How much of this framing is appropriate may depend on the content, journal,
-  and audience.
+  A reader who stops after the opening paragraph of such a passage should be
+  able to say what questions or challenges the section will settle, why it is
+  not trivially settled, and what the answer will hinge on. A rhetorical
+  question with no stakes attached may not meet this standard. It should not
+  read like an abstract or table of contents for the section.
 
 - Prefer plain prose, avoiding invented jargon or non-traditional metaphors.
   Jargon is acceptable and encouraged when it is standard within the field of
@@ -90,14 +82,13 @@ description: This skill is a "style guide" for contributing to publication-quali
   examples. Guidance may recommend, but each recommendation carries the scope of
   its evidence.
 
-- Avoid the temptation to describe every result, particularly numerical ones,
-  in prose: figures or tables are generally the preferred format for most
-  quantitative data. In an analysis I did of an agent-generated draft of
-  a results section for a numerical analysis manuscript, agents had dumped
-  about eight times as many numbers into the results section compared to the
-  median of 16 peer-reviewed manuscripts written without agentic assistance.
-  A number belongs in the prose only if it materially supports what the reader
-  should take away from the subsection. 
+- Avoid the temptation to describe every result, particularly numerical ones, in
+  prose: figures or tables are generally the preferred format for most
+  quantitative data. I once compared an agent-drafted Results section to a
+  collection of 16 peer-reviewed manuscripts written without agentic assistance:
+  agents had dumped about eight-fold more numbers into the Results section,
+  turning it into an unreadable quagmire. A number belongs in the prose only if
+  it materially supports what the reader should take away from the subsection. 
 
 - Experiments should not exist merely to confirm a theorem ("Theorem 3.2
   checks out"); that is the job of proofs and package tests. Experiments earn
@@ -117,7 +108,8 @@ description: This skill is a "style guide" for contributing to publication-quali
 - If drafting LaTeX, don't wrap at fixed width. If the goal is to limit the size
   of future diffs, use breaks between sentences instead.
  
-- Do not mix analysis or writing code with writing prose: experience shows that
-  when those two are mixed in the same session, prose quality falls off a cliff.
-  Writing clear, human readable prose is difficult for agents and deserves full
-  attention.
+- **Do not mix "prose work" with analysis or coding (reading or writing)**:
+  experience shows that mixing them in a single session causes prose quality to
+  drop off a cliff. Writing clear, human readable prose is difficult for agents
+  and deserves full attention. When writing is blocked by questions that involve
+  code or analysis, agents focused on writing tasks should delegate a subagent.
