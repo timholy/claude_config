@@ -25,10 +25,11 @@ sessions do not have to re-derive it.
 
 ## Style guide
 
-Read `~/.claude/skills/writing-manuscripts/SKILL.md` before surveying or editing. It is
-the standard both for judging the prose and for writing new prose. Also read any
-project memory notes about manuscript style; they record rulings the author has made
-about this particular paper.
+Read `~/.claude/skills/writing-manuscripts/SKILL.md` and
+`~/.claude/skills/writing-prose/SKILL.md` before surveying or editing. It is the
+standard both for judging the prose and for writing new prose. Also read any
+project memory notes about manuscript style; they record rulings the author has
+made about this particular paper.
 
 ## Manuscript context
 

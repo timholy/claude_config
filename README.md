@@ -21,10 +21,11 @@ For me, this repo is my `~/.claude` folder with a lot of required material `git-
 #### Tools for doing science
 
 - `/new-analysis-plan` and `/new-analysis-implement`: think of these as "Plan mode for long-running projects" (days, weeks, months). These break up a large project into chunks, maintaining state across chunks through an explicit handoff file format.
-- `/write-methods`: while this can be used to generate the methods section for a paper, its primary purpose is to help the user understand the details of an analysis performed during a live session by the agent. Usage example: `> /write-methods, focusing on the analysis involving three categories, ...` Installing [pandoc](https://pandoc.org/) and one or more backends (e.g., Word, LaTeX, etc.) is highly recommended. 
-- `/writing-manuscripts`: style guide when drafting manuscript-grade prose. While this skill helps, agents "think" very differently from humans, and their prose still needs a lot of manual polishing or outright replacement.
-- `/polish-manuscripts`: consistency checks on a manuscript.
+- `/write-methods`: while this might be used to generate the methods section for a paper, its intended purpose is to help the user become clearer on the details of an analysis performed with an agent. Usage example: `> /write-methods, focusing on the selection rules you used to ...` Installing [pandoc](https://pandoc.org/) and one or more backends (e.g., Word, LaTeX, etc.) is highly recommended. 
 - `/manuscript-benchmarks`: design, build, and rerun the benchmark suite for a paper introducing a new computational method. It assumes the benchmarks will be rerun many times as the method changes. It records provenance for every result without ever blocking a run, keeps a cheap tier for quick iteration, and draws figures and generates manuscript numbers that update with each rerun.
+- `/writing-prose`: style guide when drafting human-readable prose. While this skill helps, agents "think" very differently from humans, and their prose still needs a lot of manual polishing or outright replacement.
+- `/writing-manuscripts`: a few extra writing tips when tasking an agent to draft a section of a manuscript. Counterpoint: manuscripts should be written by humans, for humans. You may be better off drafting grants and manuscripts from scratch on your own.
+- `/polish-manuscripts`: consistency checks on a manuscript.
 
 #### Tools for coding and package maintenance
 
