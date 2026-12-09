@@ -123,6 +123,9 @@
 - Commit subject lines should ideally be shorter than lines in the body (aim for
   <=50, up to 72 OK) due to formatting on GitHub.
 
+- When showing a commit message to the user for approval, also specify the repo
+  and branch that it will land on.
+
 - Changes motivated by GitHub issues or prs should include a comment with the
   corresponding issue number. Do not put the issue number in the subject line,
   as that can be confusing in conjunction with a merge-squash that inserts the
