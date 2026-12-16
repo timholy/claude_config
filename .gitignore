@@ -29,3 +29,6 @@ settings.json
 rules/private.md
 .last-update-result.json
 skills/synced/
+cc-plugin-buddy/
+rm-guard/
+skills/.trash/
