@@ -78,7 +78,13 @@ Across the package's own API (not by comparison with Base), look for:
 
 Argument types should generally be tight enough to control dispatch. Look for signatures that appear to be inappropriately narrow; see the argument-annotation guidance in CLAUDE.md. For the special case of parametric struct constructors, see 2k.
 
-### 2k. Parametric struct constructor design
+### 2k. Implicit precision and forced promotion
+
+- `eps()` vs `eps(T)` (the former assumes `Float64`)
+- relative tolerances like `1e-12` may be unreachable for `Float32` inputs, and too loose for `Double64`.
+- specifying a constant as 0.25 may lead to unwanted promotion to `Float64`. Consider alternatives like `1//4`.
+
+### 2l. Parametric struct constructor design
 
 For each type with type parameters, examine its constructor methods in the inventory, and read the constructor bodies, since signatures alone do not reveal coercion logic. Flag:
 
@@ -90,7 +96,7 @@ constructor `MyStruct{A,B}(a,b) = new{...}(...)` and an outer constructor `MyStr
 
 The suggested change for any such finding should include a test that the reachable call forms produce equal results for the same inputs. Fixing these is normally non-breaking (a looser signature accepts a strict superset; cascade methods are additions) — place them in Tier 2 unless a specific change drops a previously-accepted call.
 
-### 2l. `one` vs `oneunit`
+### 2m. `one` vs `oneunit`
 
 `one(x)` is the multiplicative identity and need not have `x`'s type (for Unitful quantities it doesn't); `oneunit(x)` has `x`'s type. Flag `one` where a value of the input's type is needed.
 
