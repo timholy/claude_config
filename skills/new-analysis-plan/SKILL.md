@@ -2,13 +2,16 @@
 name: new-analysis-plan
 disable-model-invocation: true
 description: >
-  Use this skill when the user wants to start a new analysis project and has an AGENT_INSTRUCTIONS or
-  project description to work from. This skill
+  Use this skill when the user wants to start a new analysis project and has a project description to work from. This skill
   produces a persistent plan document that drives the companion `/new-analysis-implement` skill.
 # Recommended invocation: opus model, /effort high
 ---
 
 # New Analysis Plan
+
+The assumption here is that the user is providing an instruction file that will be called AGENT_INSTRUCTIONS.
+The plan file will be called `ANALYSIS_PLAN.md`, and the handoff file `ANALYSIS_SESSION.md`.
+Some directories may hold multiple instruction files and multiple plans, so these names may differ in practice.
 
 ## Step 1: Evaluate the AGENT_INSTRUCTIONS
 
@@ -25,6 +28,7 @@ reads as a tiebreaker for ambiguous in-flight decisions:
 - **Intended consumer**: just me / collaborators / paper-quality reproducibility / reusable lab tool. Calibrates testing and documentation rigor.
 - **Speed vs. polish**: leave TODOs and refactor later, or get each chunk right the first time?
 - **Off-piste tolerance**: when the implementer notices an adjacent finding or improvement, should it ignore, record in Open Questions (default), or pause and ask?
+- **PR and testing cadence**: after each chunk, run the full tests or just those most directly connected to the change? And should each chunk be submitted as its own pull request? For projects with long-running test suites, the choices here can dominate the schedule for completing the project.
 
 If they answer, transcribe the reply verbatim into the plan's `Working stance`
 field.

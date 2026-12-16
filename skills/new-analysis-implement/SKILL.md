@@ -132,12 +132,14 @@ to external data files, downloaded datasets, or outputs produced by a prior anal
   where full tests aren't warranted
 - Verify behavior on real or representative data during development before marking a
   chunk complete, but record that verification in the session notes, not in the test suite
-- For `package`/`releasable-package` targets: the portable test runner must pass cleanly
-  before the chunk is marked `complete` — not just the new tests, but the full suite
+- For `package`/`releasable-package` targets: unless the user has specified otherwise,
+  the portable test runner must pass cleanly before the chunk is marked `complete` —
+  not just the new tests, but the full suite
 
 Julia: run `test/runtests.jl` in the MCP session during development, and `Pkg.test()` only
-for the final check. R/MATLAB: prefer testthat/matlab.unittest; fall back to inline
-`stopifnot`/`assert` if the project doesn't use them.
+for the final check. Build the documentation if that's done on CI.
+R/MATLAB: prefer testthat/matlab.unittest; fall back to inline `stopifnot`/`assert`
+if the project doesn't use them.
 
 ### Scope discipline
 
@@ -218,10 +220,10 @@ should scale with the risk of the change.
   fix, a docstring edit, no behavior change): summarize it in a line, update its
   status, and move to the next ready chunk. When several such chunks accumulate,
   present them together for one review and commit.
-- **Stop** after a chunk that changes behavior, touches a public interface, or required
-  a judgment call: report what was done and how it was verified (for `package`
-  targets, whether the full test suite passes), preview the next chunk in one line,
-  invite a commit, and continue only if the user says so.
+- **Stop** after a chunk that changes behavior, touches a public interface, or
+  required a judgment call: report what was done and how it was verified (if
+  relevant, whether the full test suite passes), preview the next chunk in one
+  line, invite a commit, and continue only if the user says so.
 - **Always stop** when a chunk's outcome is a choice only the user can make, on test
   failures, at a `blocked` chunk, and at the end of the plan.
 
